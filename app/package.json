@@ -1,9 +1,9 @@
 {
   "name": "palma-vision",
-  "version": "2.4.0",
+  "version": "2.4.5",
   "type": "module",
   "main": "bootstrap.mjs",
-  "description": "PALMA VISION independent desktop client",
-  "author": "PALMA VISION",
+  "description": "movieverse for Windows",
+  "author": "movieverse",
   "license": "UNLICENSED"
 }

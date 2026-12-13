@@ -1,6 +1,6 @@
 // Shared, pure URL builders. Native applications receive only a prepared media
 // URL and display metadata, never the page URL or an arbitrary command.
-export const PLAYER_OPTIONS = [['browser','مشغّل بالما المدمج'],['awr','AWR MX للكمبيوتر'],['mx','MX Player للهاتف'],['auto','تلقائي — المشغّل المدمج']];
+export const PLAYER_OPTIONS = [['browser','مشغّل movieverse المدمج'],['awr','AWR MX للكمبيوتر'],['mx','MX Player للهاتف'],['auto','تلقائي — المشغّل المدمج']];
 
 export function playbackTarget(preference='auto',userAgent='') {
   if (['mx','awr','browser'].includes(preference)) return preference;
@@ -18,7 +18,7 @@ export function playbackIdentity(item,episode='') {
   return `palma:${item.provider}:${item.kind}:${encodeURIComponent(item.id)}:${encodeURIComponent(episode||'full')}`;
 }
 
-export function playbackTitle(item,episode='') {return `${item.title||'PALMA VISION'}${episode?' · الحلقة '+(parseInt(episode)||episode):''}`.slice(0,400);}
+export function playbackTitle(item,episode='') {return `${item.title||'movieverse'}${episode?' · الحلقة '+(parseInt(episode)||episode):''}`.slice(0,400);}
 
 export function mxPlayerLink(media,item,episode='',edition='ad') {
   const url=new URL(externalSource(media.url));

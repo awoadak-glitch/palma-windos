@@ -1,12 +1,19 @@
 {
-  "name": "PALMA VISION",
-  "short_name": "PALMA",
-  "description": "بالما — الأفلام والمسلسلات والأنمي وعالم المصادر",
+  "name": "movieverse",
+  "short_name": "movieverse",
+  "description": "movieverse — الأفلام والمسلسلات والأنمي وعالم المصادر",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0c1422",
-  "theme_color": "#0c1422"
+  "theme_color": "#0c1422",
+  "icons": [
+    {
+      "src": "/assets/movieverse.png",
+      "sizes": "384x384",
+      "type": "image/png"
+    }
+  ]
 }

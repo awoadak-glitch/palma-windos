@@ -79,15 +79,24 @@ def main():
                 'unpackedSize': len(archive), 'unpackedSha256': digest(archive), 'notes': release['notes']}
     (output / 'palma-update.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (output / 'release-notes.txt').write_text(release['notes'], encoding='utf-8')
-    installer = (ROOT / 'scripts/INSTALL-PALMA-UPDATE.bat').read_text(encoding='utf-8').replace('@ARCHIVE_SHA256@', digest(archive)).replace('@VERSION@', version)
-    readme = f'''PALMA VISION {version}\n\nتثبيت ميزة التحديث للمرة الأولى:\n1. أغلق بالما بالكامل.\n2. فك ضغط هذه الحزمة.\n3. انسخ INSTALL-PALMA-UPDATE.bat ومجلد resources إلى المجلد الذي يحتوي PALMA VISION.exe.\n4. شغّل INSTALL-PALMA-UPDATE.bat ثم افتح بالما.\n5. افتح الإعدادات > تحديث بالما. مصدر التحديث مدمج وجاهز تلقائيًا.\n6. اضغط التحقق من التحديث، ثم تنزيل، ثم إعادة التشغيل والتثبيت.\n\nيحتفظ المثبت بنسخة احتياطية من app.asar داخل resources.\nلا تحذف مجلد بيانات بالما؛ فيه المفضلة والسجل وهوية الجهاز.\nالمستودع يجب أن يحتوي إصدار GitHub Release عامًا وملف palma-update.json.\nملفات المشروع تتضمن workflow يبني الإصدار عند تعديل app على فرع main.\nتغيير أوسكار يحتاج تعديل كود بالما أولًا؛ زر التحديث ينزّل الإصلاح المنشور.\nحزم التحديث تحدث كود التطبيق، ومحرك Electron يبقى كما هو.\n'''
-    setup = output / f'PALMA-VISION-{version}-Update-Setup.zip'
+    installer = (ROOT / 'scripts/INSTALL-MOVIEVERSE-UPDATE.bat').read_text(encoding='utf-8').replace('@ARCHIVE_SHA256@', digest(archive)).replace('@VERSION@', version)
+    readme = f'''movieverse {version}
+
+لتحديث النسخة المثبتة يدويًا
+1. أغلق التطبيق تمامًا، ثم فك ضغط هذه الحزمة.
+2. انسخ ملف INSTALL-MOVIEVERSE-UPDATE.bat ومجلد resources إلى مجلد التطبيق الحالي بجانب ملف التشغيل، ووافق على دمج المجلدين.
+3. شغّل ملف BAT ثم افتح التطبيق. يحتفظ المثبّت بالملف السابق احتياطيًا.
+4. بعد ذلك، افتح الإعدادات ثم تحديث movieverse للحصول على التحديثات التالية.
+
+تُحفظ المفضلة وسجل المشاهدة في حساب ويندوز نفسه. هذا التحديث يغيّر واجهة البرنامج، ويترك اسم ملف التشغيل القديم كما هو. للحصول على movieverse.exe نزّل الحزمة الكاملة.
+'''
+    setup = output / 'movieverse-Windows-Update.zip'
     with zipfile.ZipFile(setup, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        z.writestr('resources/palma-update.asar', archive)
-        z.writestr('INSTALL-PALMA-UPDATE.bat', installer.replace('\r\n', '\n').replace('\n', '\r\n').encode('ascii'))
+        z.writestr('resources/movieverse-update.asar', archive)
+        z.writestr('INSTALL-MOVIEVERSE-UPDATE.bat', installer.replace('\r\n', '\n').replace('\n', '\r\n').encode('ascii'))
         z.writestr('READ-ME-AR.txt', readme.encode('utf-8-sig'))
     with zipfile.ZipFile(setup) as z:
-        assert z.testzip() is None and z.read('resources/palma-update.asar') == archive
+        assert z.testzip() is None and z.read('resources/movieverse-update.asar') == archive
     print(json.dumps({'version': version, 'setup_bytes': setup.stat().st_size, 'update_bytes': len(compressed), 'archive_sha256': digest(archive)}))
 
 if __name__ == '__main__':

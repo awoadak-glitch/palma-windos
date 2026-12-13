@@ -29,12 +29,12 @@ export async function catalogue(provider, route, query = {}) {
       const result=(await palmaClient.get(route, filtered)).body;
       if(result?.update_required||result?.data?.update_required)throw new SourceError('يتطلب المصدر تحديث بروتوكول التشغيل. لم يتم تشغيل الرابط البديل.',503,'SOURCE_PROTOCOL_UPDATE_REQUIRED');
       if ((route==='api/v2/home.php' || /show\.php$/.test(route)) && Array.isArray(result.data) && !result.data.length) {
-        throw new SourceError('لم يُرجع مصدر بالما بيانات لهذا الاتصال. أعد المحاولة لاحقًا.',502,'PALMA_EMPTY_RESPONSE');
+        throw new SourceError('لم يُرجع مصدر movieverse بيانات لهذا الاتصال. أعد المحاولة لاحقًا.',502,'PALMA_EMPTY_RESPONSE');
       }
       return normalizeImages(result, process.env.PALMA_IMAGE_BASE || palmaClient.base.href);
     }
     catch (error) {
-      if (error instanceof PalmaAPIError) throw new SourceError(error.status===404?'المحتوى غير متاح حاليًا.':'تعذر تحديث محتوى بالما. أعد المحاولة.',error.status===404?404:502,error.code);
+      if (error instanceof PalmaAPIError) throw new SourceError(error.status===404?'المحتوى غير متاح حاليًا.':'تعذر تحديث محتوى movieverse. أعد المحاولة.',error.status===404?404:502,error.code);
       throw error;
     }
   }

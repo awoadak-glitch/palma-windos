@@ -50,7 +50,7 @@ export function inspectArchive(bytes,expectedVersion){
     return bytes.subarray(start,end);
   }
   let pkg;try{pkg=JSON.parse(entry('package.json').toString('utf8'));}catch{throw Error('بيانات التطبيق في التحديث غير صالحة.');}
-  if(pkg.name!=='palma-vision'||pkg.type!=='module'||pkg.main!=='bootstrap.mjs'||pkg.version!==expectedVersion)throw Error('التحديث لا يطابق تطبيق بالما أو رقم الإصدار.');
+  if(pkg.name!=='palma-vision'||pkg.type!=='module'||pkg.main!=='bootstrap.mjs'||pkg.version!==expectedVersion)throw Error('التحديث لا يطابق تطبيق movieverse أو رقم الإصدار.');
   entry('main.mjs');entry('bootstrap.mjs');
   return pkg;
 }

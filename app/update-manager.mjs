@@ -16,7 +16,7 @@ export function allowedUpdateURL(raw,repo){
 export async function fetchUpdate(raw,repo,{fetchImpl=fetch,signal}={}){
   let url=allowedUpdateURL(raw,repo);
   for(let i=0;i<6;i++){
-    const response=await fetchImpl(url,{redirect:'manual',headers:{'User-Agent':'PALMA-VISION-Updater','Accept':'application/octet-stream'},signal:signal?AbortSignal.any([signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000)});
+    const response=await fetchImpl(url,{redirect:'manual',headers:{'User-Agent':'movieverse-updater','Accept':'application/octet-stream'},signal:signal?AbortSignal.any([signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000)});
     if([301,302,303,307,308].includes(response.status)){
       const next=response.headers.get('location');await response.body?.cancel();
       if(!next)throw Error('رابط تنزيل التحديث غير مكتمل.');

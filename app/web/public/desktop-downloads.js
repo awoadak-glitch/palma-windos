@@ -10,7 +10,7 @@ export async function startDesktopDownload(item,episode,index){
   try{
     const result=await command('start',{provider:item.provider,kind:item.kind,id:item.id,episode,index,title});waiting.close();
     if(result.cancelled)return;
-    modal('بدأ التنزيل','<p>يمكنك متابعة المشاهدة. يجمع بالما الفيديو ويحفظه في ملف MP4.</p>',[{text:'التنزيلات',primary:true,run:d=>{d.close();location.hash='#/downloads';}},{text:'متابعة التصفح',run:d=>d.close()}]);
+    modal('بدأ التنزيل','<p>يمكنك متابعة المشاهدة. يجمع movieverse الفيديو ويحفظه في ملف MP4.</p>',[{text:'التنزيلات',primary:true,run:d=>{d.close();location.hash='#/downloads';}},{text:'متابعة التصفح',run:d=>d.close()}]);
   }catch(error){waiting.close();modal('تعذر التنزيل',`<p>${esc(error.message)}</p>`,[{text:'حسنًا',run:d=>d.close()}]);}
 }
 export function renderDesktopDownloads(element,signal){

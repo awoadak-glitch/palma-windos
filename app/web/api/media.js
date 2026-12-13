@@ -35,7 +35,7 @@ export default async function handler(req,res) {
     for(const name of ['content-type','content-length','content-range','accept-ranges','last-modified']) {const value=response.headers.get(name);if(value)res.setHeader(name,value);}
     if(format==='mpegts'){res.setHeader('Content-Type','video/mp2t');res.setHeader('Cache-Control','no-store');}
     if(format==='flv'){res.setHeader('Content-Type','video/x-flv');res.setHeader('Cache-Control','no-store');}
-    if(params(req).get('download')==='1') res.setHeader('Content-Disposition','attachment; filename="PALMA-video.mp4"');
+    if(params(req).get('download')==='1') res.setHeader('Content-Disposition','attachment; filename="movieverse-video.mp4"');
     if(req.method==='HEAD'){res.end();return;}
     await pipeline(Readable.fromWeb(response.body),res);
   }catch(e){if(!res.headersSent)fail(res,e);else res.destroy();}

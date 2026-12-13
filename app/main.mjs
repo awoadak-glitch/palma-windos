@@ -14,6 +14,14 @@ import {createFullscreenHandler} from './fullscreen.mjs';
 import originalFS from 'original-fs';
 import {readFileSync} from 'node:fs';
 import {createUpdateManager} from './update-manager.mjs';
+import {refreshLaunchers} from './windows-launchers.mjs';
+
+// Existing installations and the portable build share the same profile.
+const profile=app.getPath('userData');
+const sessionData=app.getPath('sessionData');
+app.setName('movieverse');
+app.setPath('userData',profile);
+app.setPath('sessionData',sessionData);
 
 const root=fileURLToPath(new URL('./web/public/',import.meta.url));
 const selfTest=process.argv.includes('--self-test');
@@ -33,7 +41,7 @@ const updateRuntime=globalThis[Symbol.for('palma.updateRuntime')];
       if(new URL(request.url).pathname==='/api/desktop/downloads')return downloads?.handle(request)||Response.json({error:'جاري بدء التطبيق.'},{status:503});
       return testHandler?.(request)||handler(request);
     });
-    window=new BrowserWindow({width:1440,height:940,minWidth:900,minHeight:640,show:false,backgroundColor:'#0c1422',title:'PALMA VISION',icon:path.join(root,'assets/palma-logo.png'),autoHideMenuBar:true,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
+    window=new BrowserWindow({width:1440,height:940,minWidth:900,minHeight:640,show:false,backgroundColor:'#0c1422',title:'movieverse',icon:path.join(root,'assets/movieverse.png'),autoHideMenuBar:true,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
     fullscreen=createFullscreenHandler(window);
     const external=url=>{try{const u=new URL(url);if(u.protocol==='https:'&&!u.username&&!u.password)shell.openExternal(u.href).catch(()=>{});}catch{}};
     window.webContents.setWindowOpenHandler(({url})=>{
@@ -53,7 +61,7 @@ const updateRuntime=globalThis[Symbol.for('palma.updateRuntime')];
     app.on('before-quit',async event=>{
       if(quitting)return;event.preventDefault();
       if(downloads.active()){
-        const answer=await dialog.showMessageBox(window,{type:'question',title:'تنزيلات جارية',message:'توجد تنزيلات جارية. هل تريد إلغاءها وإغلاق بالما؟',buttons:['متابعة التنزيل','إلغاء التنزيلات والخروج'],defaultId:0,cancelId:0});
+        const answer=await dialog.showMessageBox(window,{type:'question',title:'تنزيلات جارية',message:'توجد تنزيلات جارية. هل تريد إلغاءها وإغلاق movieverse؟',buttons:['متابعة التنزيل','إلغاء التنزيلات والخروج'],defaultId:0,cancelId:0});
         if(answer.response===0){restartRequested=false;return;}
       }
       quitting=true;await downloads.shutdown();await updater.shutdown();session.defaultSession.flushStorageData();if(restartRequested)app.relaunch();app.quit();
@@ -64,7 +72,7 @@ const updateRuntime=globalThis[Symbol.for('palma.updateRuntime')];
       item.once('done',(_event,state)=>{window.setProgressBar(-1);if(state==='interrupted')dialog.showErrorBox('تعذر التنزيل','انقطع اتصال المصدر. جهّز الرابط من جديد وأعد المحاولة.');});
     });
     Menu.setApplicationMenu(Menu.buildFromTemplate([
-      {label:'بالما',submenu:[{label:'الرئيسية',click:()=>window.loadURL(APP_ORIGIN+'/#/home')},{label:'تحديث بالما',click:()=>window.loadURL(APP_ORIGIN+'/#/updates')},{type:'separator'},{label:'إغلاق',role:'quit'}]},
+      {label:'movieverse',submenu:[{label:'الرئيسية',click:()=>window.loadURL(APP_ORIGIN+'/#/home')},{label:'تحديث movieverse',click:()=>window.loadURL(APP_ORIGIN+'/#/updates')},{type:'separator'},{label:'إغلاق',role:'quit'}]},
       {label:'عرض',submenu:[{label:'تحديث',role:'reload'},{label:'ملء الشاشة',role:'togglefullscreen'},{label:'تكبير',role:'zoomin'},{label:'تصغير',role:'zoomout'},{label:'الحجم الأصلي',role:'resetzoom'}]}
     ]));
     if(selfTest){
@@ -73,8 +81,13 @@ const updateRuntime=globalThis[Symbol.for('palma.updateRuntime')];
       catch(error){console.error('Desktop self-test failed:',error.message);app.exit(1);}
       return;
     }
-    window.once('ready-to-show',()=>window.show());
+    window.once('ready-to-show',()=>{
+      window.show();
+      if(process.platform==='win32'&&app.isPackaged){
+        refreshLaunchers({app,shell,exe:process.execPath,profile,icon:readFileSync(new URL('./movieverse.ico',import.meta.url))}).catch(()=>{});
+      }
+    });
     await window.loadURL(APP_ORIGIN+'/#/home');
-  }).catch(error=>{if(!updateRuntime.failed()){dialog.showErrorBox('تعذر فتح بالما',error.message);app.quit();}});
+  }).catch(error=>{if(!updateRuntime.failed()){dialog.showErrorBox('تعذر فتح movieverse',error.message);app.quit();}});
   app.on('window-all-closed',()=>app.quit());
 }

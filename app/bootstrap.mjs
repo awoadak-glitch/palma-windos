@@ -33,6 +33,6 @@ if(!selfTest&&!app.requestSingleInstanceLock()){
     const entry=selection.record?path.join(selection.record.file,'main.mjs'):fileURLToPath(new URL('./main.mjs',import.meta.url));
     await import(pathToFileURL(entry).href);
   }catch(error){
-    if(!failed()){await app.whenReady();dialog.showErrorBox('تعذر فتح بالما','تعذر بدء التطبيق. أعد تثبيت حزمة بالما مع الاحتفاظ ببياناتك.');app.exit(1);}
+    if(!failed()){await app.whenReady();dialog.showErrorBox('تعذر فتح movieverse','تعذر بدء التطبيق. أعد تثبيت حزمة movieverse مع الاحتفاظ ببياناتك.');app.exit(1);}
   }
 }

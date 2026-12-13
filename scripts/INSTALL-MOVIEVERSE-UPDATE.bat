@@ -2,10 +2,10 @@
 setlocal
 set "PALMA_INSTALL_DIR=%~dp0"
 set "PALMA_INSTALL_SELF=%~f0"
-echo PALMA VISION @VERSION@ - Update feature setup
-echo Close PALMA before continuing.
-if not exist "%~dp0PALMA VISION.exe" (
-  echo ERROR: Copy this BAT and the resources folder beside PALMA VISION.exe first.
+echo movieverse @VERSION@ - Windows update
+echo Close the app before continuing.
+if not exist "%~dp0movieverse.exe" if not exist "%~dp0PALMA VISION.exe" (
+  echo ERROR: Copy this BAT and the resources folder into the existing application folder first.
   pause
   exit /b 1
 )
@@ -19,21 +19,21 @@ $ErrorActionPreference = 'Stop'
 try {
   $root = $env:PALMA_INSTALL_DIR
   $target = Join-Path $root 'resources\app.asar'
-  $candidate = Join-Path $root 'resources\palma-update.asar'
+  $candidate = Join-Path $root 'resources\movieverse-update.asar'
   if (!(Test-Path -LiteralPath $candidate)) {
     throw 'Update archive is missing. Extract the setup ZIP again.'
   }
-  $running = Get-Process -Name 'PALMA VISION' -ErrorAction SilentlyContinue
-  if ($running) { throw 'Close PALMA VISION completely, then run this BAT again.' }
+  $running = Get-Process -Name 'movieverse','PALMA VISION' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ([IO.Path]::GetDirectoryName($_.Path) -eq $root.TrimEnd('\')) }
+  if ($running) { throw 'Close the application completely, then run this BAT again.' }
   if ((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant() -ne '@ARCHIVE_SHA256@') { throw 'Update checksum failed. Download the setup ZIP again.' }
-  if (!(Test-Path -LiteralPath $target)) { throw 'Existing PALMA app.asar was not found.' }
+  if (!(Test-Path -LiteralPath $target)) { throw 'Existing app.asar was not found.' }
   $backup = Join-Path $root ('resources\app-before-@VERSION@-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N') + '.asar')
-  $temporary = Join-Path $root ('resources\palma-install-' + [guid]::NewGuid().ToString('N') + '.tmp')
+  $temporary = Join-Path $root ('resources\movieverse-install-' + [guid]::NewGuid().ToString('N') + '.tmp')
   Copy-Item -LiteralPath $candidate -Destination $temporary
   if ((Get-FileHash -LiteralPath $temporary -Algorithm SHA256).Hash.ToLowerInvariant() -ne '@ARCHIVE_SHA256@') { throw 'Copied update checksum failed.' }
   try { [IO.File]::Replace($temporary, $target, $backup) } finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary } }
-  Write-Host 'Installed PALMA @VERSION@ successfully.'
-  Write-Host 'Open PALMA > Settings > Updates.'
+  Write-Host 'Installed movieverse @VERSION@ successfully.'
+  Write-Host 'Open movieverse and go to Settings, then Updates.'
   Write-Host ('Previous version backup: ' + $backup)
 } catch {
   Write-Host ('ERROR: ' + $_.Exception.Message)

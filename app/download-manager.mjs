@@ -42,8 +42,8 @@ export async function createDownloadManager({app,window,dialog,shell,resolve,unt
         const selection=Object.fromEntries(['provider','kind','id','episode','index'].map(k=>[k,String(body[k]??'')]));
         if(!['palma','witcher','drama'].includes(selection.provider)||!selection.id||selection.id.length>300||selection.episode.length>80||!/^\d{1,3}$/.test(selection.index))throw Error('اختيار التنزيل غير صالح.');
         const title=String(body.title||'PALMA').slice(0,160);
-        const filename=('PALMA - '+title).replace(/[<>:"/\\|?*\x00-\x1f]/g,' ').replace(/[. ]+$/,'')+'.mp4';
-        const result=await dialog.showSaveDialog(window,{title:'حفظ فيديو بالما',defaultPath:path.join(app.getPath('downloads'),filename),filters:[{name:'MP4 Video',extensions:['mp4']}],properties:['showOverwriteConfirmation','createDirectory']});
+        const filename=('movieverse - '+title).replace(/[<>:"/\\|?*\x00-\x1f]/g,' ').replace(/[. ]+$/,'')+'.mp4';
+        const result=await dialog.showSaveDialog(window,{title:'حفظ فيديو movieverse',defaultPath:path.join(app.getPath('downloads'),filename),filters:[{name:'MP4 Video',extensions:['mp4']}],properties:['showOverwriteConfirmation','createDirectory']});
         if(result.canceled||!result.filePath||request.signal.aborted)return Response.json({cancelled:true});
         const output=result.filePath.endsWith('.mp4')?result.filePath:result.filePath+'.mp4';
         if(active().some(x=>x.output===output))throw Error('يوجد تنزيل جارٍ إلى هذا الملف.');

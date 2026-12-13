@@ -1,4 +1,4 @@
-name: Publish PALMA update
+name: Publish movieverse for Windows
 
 on:
   push:
@@ -37,8 +37,9 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: Install matching Electron runtime for verification
         run: |
-          npm install --no-save --package-lock=false electron@44.7.2
+          npm install --no-save --package-lock=false --ignore-scripts electron@44.7.2 rcedit@4.0.1 ffmpeg-static@5.3.0
           node node_modules/electron/install.js
+          node node_modules/ffmpeg-static/install.js
       - name: Verify Windows startup, ASAR update and rollback
         run: node scripts/electron-smoke.mjs node_modules/electron/dist/electron.exe
       - name: Build update
@@ -49,6 +50,25 @@ jobs:
           PALMA_VERSION="$(python -c 'import json,os; r=json.load(open("release.json",encoding="utf-8")); print(r["series"]+"."+os.environ["PALMA_BUILD_NUMBER"])')"
           python scripts/build-release.py --version "$PALMA_VERSION" --repository "$PALMA_REPOSITORY"
           echo "PALMA_VERSION=$PALMA_VERSION" >> "$GITHUB_ENV"
+      - name: Create and verify movieverse.exe with the new icon
+        run: |
+          node scripts/windows-bundle.cjs
+          node scripts/branding-check.mjs node_modules/electron/dist/electron.exe dist/portable/movieverse/resources/app.asar
+      - name: Check product identity and package the full Windows app
+        shell: pwsh
+        run: |
+          $exe = (Get-Item 'dist/portable/movieverse/movieverse.exe').VersionInfo
+          if ($exe.ProductName -ne 'movieverse' -or $exe.FileDescription -ne 'movieverse') { throw 'Wrong executable metadata' }
+          Push-Location dist/portable
+          7z a -tzip -mx=5 ../movieverse-Windows-x64.zip movieverse | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'ZIP creation failed' }
+          7z t ../movieverse-Windows-x64.zip | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'ZIP check failed' }
+          Pop-Location
+          Push-Location dist
+          $files = 'movieverse-Windows-Update.zip','movieverse-Windows-x64.zip'
+          $files | ForEach-Object { (Get-FileHash -Algorithm SHA256 $_).Hash.ToLowerInvariant() + '  ' + $_ } | Set-Content -Encoding utf8 SHA256SUMS.txt
+          Pop-Location
       - name: Publish verified release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,9 +77,9 @@ jobs:
           gh release create "v$PALMA_VERSION" \
             "dist/PALMA-VISION-$PALMA_VERSION.asar.gz" \
             "dist/palma-update.json" \
-            "dist/PALMA-VISION-$PALMA_VERSION-Update-Setup.zip" \
+            "dist/movieverse-Windows-Update.zip" "dist/movieverse-Windows-x64.zip" "dist/SHA256SUMS.txt" \
             --repo "$PALMA_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "PALMA VISION $PALMA_VERSION" \
+            --title "movieverse for Windows $PALMA_VERSION" \
             --notes-file dist/release-notes.txt \
             --latest
