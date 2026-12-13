@@ -1,4 +1,4 @@
-import { fetchPublic, readLimited, publicURL, SourceError, mediaURL, isPrivateIP } from './http.js';
+import { fetchPublic, readLimited, SourceError, mediaURL, isPrivateIP } from './http.js';
 import net from 'node:net';
 import {inspectMedia} from './media-format.js';
 import {decodePlaybackLink} from './tdm-link.js';
@@ -42,17 +42,19 @@ export function extractStreams(html, base) {
   }
   return [...found];
 }
-export async function resolveMedia(raw, headers = {}, quality = '', external = false, state={seen:new Set(),depth:0}) {
+export async function resolveMedia(raw, headers = {}, quality = '', external = false, state={}) {
+  const {seen=new Set(),depth=0,channel=false}=state;
   const decoded=decodePlaybackLink(raw);
   let url=decoded.url;
   headers={...decoded.headers,...headers};
-  if(state.depth>5||state.seen.has(url))throw new SourceError('تعذر العثور على الفيديو داخل صفحة السيرفر.',422,'UNRESOLVED_MEDIA');
-  state.seen.add(url);
+  if(depth>5||seen.has(url))throw new SourceError('تعذر العثور على الفيديو داخل صفحة السيرفر.',422,'UNRESOLVED_MEDIA');
+  seen.add(url);
   if (/pixeldrain\.com$/.test(new URL(url).hostname) && /^\/u\/[^/]+$/.test(new URL(url).pathname)) url = `https://pixeldrain.com/api/file/${new URL(url).pathname.split('/').pop()}`;
-  const delivery=(url,h=headers)=>external?{playable:url,headers:mediaHeadersForURL(url,h),delivery:'external'}:{playable:mediaURL(url,h),delivery:'proxy'};
-  const fetched=await fetchPublic(url,{headers:{...headers,Accept:'*/*'}});
+  const fetched=await fetchPublic(url,{channel,headers:{...headers,Accept:'*/*'}});
   if(!fetched.response.ok){await fetched.response.body?.cancel();throw new SourceError('تعذر الاتصال بهذا السيرفر. اختر سيرفرًا آخر.',fetched.response.status===403?403:502,'MEDIA_DENIED');}
   const finalURL=fetched.url;
+  const channelHost=channel ? new URL(finalURL).hostname : undefined;
+  const delivery=url=>external?{playable:url,headers:mediaHeadersForURL(url,headers),delivery:'external'}:{playable:mediaURL(url,headers,{channelHost}),delivery:'proxy'};
   if(new URL(finalURL).hostname==='notice.shahidtv.net'){await fetched.response.body?.cancel();throw new SourceError('المصدر أعاد رسالة رفض بدل البث. اختر سيرفرًا آخر.',403,'SOURCE_SESSION_REQUIRED');}
   const {type,response}=await inspectMedia(fetched.response,finalURL);
   if(type==='hls'){
@@ -64,19 +66,19 @@ export async function resolveMedia(raw, headers = {}, quality = '', external = f
   }
   const text=await readLimited(response,2*1024*1024);
   const urls=extractStreams(text,finalURL);
-  // Public embed pages often nest the video player. Never evaluate page scripts here.
+  // Public embeds do not inherit channel permissions. Never evaluate page scripts here.
   for(const match of text.matchAll(/<iframe[^>]+src=["']([^"']+)["']/gi)){
     try{const next=new URL(match[1].replaceAll('&amp;','&'),finalURL);if(['https:','http:'].includes(next.protocol))urls.push(next.href);}catch{}
   }
   for(const next of [...new Set(urls)].slice(0,5)){
-    try{return await resolveMedia(next,{...headers,Referer:finalURL},quality,external,{seen:state.seen,depth:state.depth+1});}catch(error){if(error.code==='INVALID_URL')throw error;}
+    try{return await resolveMedia(next,{...headers,Referer:finalURL},quality,external,{seen,depth:depth+1});}catch(error){if(error.code==='INVALID_URL')throw error;}
   }
   throw new SourceError('لم يُرجع السيرفر ملف فيديو صالحًا. جرّب سيرفرًا آخر.',422,'UNRESOLVED_MEDIA');
 }
-export function rewriteHLS(text, base, headers = {}) {
+export function rewriteHLS(text, base, headers = {}, options = {}) {
   return text.split(/\r?\n/).map(line => {
     if (!line.trim()) return line;
-    if (line.startsWith('#')) return line.replace(/URI="([^"]+)"/g, (_,url)=>`URI="${mediaURL(new URL(url,base).href,headers)}"`);
-    return mediaURL(new URL(line.trim(),base).href,headers);
+    if (line.startsWith('#')) return line.replace(/URI="([^"]+)"/g, (_,url)=>`URI="${mediaURL(new URL(url,base).href,headers,options)}"`);
+    return mediaURL(new URL(line.trim(),base).href,headers,options);
   }).join('\n');
 }

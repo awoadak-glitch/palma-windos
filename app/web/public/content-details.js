@@ -18,3 +18,15 @@ export function artwork(value) {
   const values=Array.isArray(value)?value:[...(value?.backdrops||[]),...(value?.posters||[])];
   return values.map(x=>typeof x==='string'?x:x.url||x.file_path||x.image).filter(Boolean);
 }
+
+// Keep the same source indexes in the channel picker and in the resolver.
+// Some responses have an empty watch_links array alongside populated streams.
+export function channelStreams(detail) {
+  for (const value of [detail.watch_links,detail.watchLinks,detail.streams,detail.sources]) {
+    if (Array.isArray(value) && value.length) return value;
+    for (const key of ['items','data','streams','sources','links']) {
+      if (Array.isArray(value?.[key]) && value[key].length) return value[key];
+    }
+  }
+  return [];
+}

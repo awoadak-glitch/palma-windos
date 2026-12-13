@@ -44,6 +44,7 @@ async function load(media,position=0,qualityOnly=false){
   const rate=video?.playbackRate||1;stopEngine();const generation=loadId,activeVideo=video;current.media=media;if(!qualityOnly)current.automaticMedia=media;
   $('.player-error').hidden=true;busy(true);qualityOptions();
   $('#live-edge').hidden=!media.live;$('.live-badge').hidden=!media.live;
+  $('.live-badge').textContent=media.switchedServer?'مباشر · سيرفر بديل':'مباشر';
   const servers=media.servers||[];
   $('#server-select').innerHTML=servers.length?servers.map(s=>`<option value="${s.index}" ${s.index===media.selection?.index?'selected':''}>${esc(s.name)}${s.quality?' · '+esc(s.quality):''}</option>`).join(''):`<option>${esc(media.name||'السيرفر الحالي')}</option>`;
   $('#server-select').disabled=servers.length<2;

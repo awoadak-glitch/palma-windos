@@ -1,6 +1,6 @@
 {
   "name": "palma-vision",
-  "version": "2.4.5",
+  "version": "2.4.6",
   "type": "module",
   "main": "bootstrap.mjs",
   "description": "movieverse for Windows",

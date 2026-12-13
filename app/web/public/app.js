@@ -5,7 +5,7 @@ import {renderDesktopDownloads} from './desktop-downloads.js';
 import {renderDesktopUpdates,reportDesktopReady} from './desktop-updates.js';
 import {mainNavigation,drawerNavigation,navigationState} from './navigation.js';
 import {sectionKind,orderedSections,sectionQuery} from './palma-content.js';
-import {matchGroups,matchChannel,people,artwork} from './content-details.js';
+import {matchGroups,matchChannel,channelStreams,people,artwork} from './content-details.js';
 
 const main=document.getElementById('main'),seeds=new Map();
 let controller=new AbortController(),generation=0,heroTimer,searchTimer,actions=new Map(),actionId=0,activeView='home';
@@ -237,7 +237,8 @@ async function loadServers(item,episode,token,prepared){
       watch=list(raw.watch_links).map((x,i)=>({...x,_index:i}));downloads=list(raw.download_links).map((x,i)=>({...x,_index:i}));
     }else{
       const raw=data(await api('palma',episode?'api/anime/episodes/show.php':detailRoutes[item.kind],{id:episode||item.id},controller.signal));
-      watch=list(raw.watch_links||raw.watchLinks||raw.streams||raw.sources).map((x,i)=>({...x,_index:i}));downloads=list(raw.download_links||raw.downloadLinks).map((x,i)=>({...x,_index:i}));
+      const choices=item.kind==='channel'?channelStreams(raw):list(raw.watch_links||raw.watchLinks||raw.streams||raw.sources);
+      watch=choices.map((x,i)=>({...x,_index:i}));downloads=list(raw.download_links||raw.downloadLinks).map((x,i)=>({...x,_index:i}));
     }
     if(!active(token))return;
     const draw=(values,download=false)=>{

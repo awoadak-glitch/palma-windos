@@ -61,9 +61,20 @@ export function isPrivateIP(ip) {
   const a = value.split('.').map(Number);
   return a[0] === 0 || a[0] === 10 || a[0] === 127 || a[0] >= 224 || (a[0] === 169 && a[1] === 254) || (a[0] === 172 && a[1] >= 16 && a[1] <= 31) || (a[0] === 192 && a[1] === 168) || (a[0] === 100 && a[1] >= 64 && a[1] <= 127) || (a[0] === 198 && [18,19].includes(a[1]));
 }
-export async function publicURL(raw) {
+// Only the authenticated channel resolver and its encrypted media tickets can
+// opt into alternate HTTP streaming ports. Never take this from a query string.
+const channelPorts = new Set([
+  '2052','2053','2082','2083','2086','2087','2095','2096',
+  '8000','8001','8080','8081','8088','8090','8443','8880','8888','9000','9090','9443','25461','25463'
+]);
+export async function publicURL(raw, {channel=false} = {}) {
   let url; try { url = new URL(raw); } catch { throw new SourceError('رابط السيرفر غير صالح.', 400, 'INVALID_URL'); }
-  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || (url.port && !['80', '443'].includes(url.port))) throw new SourceError('رابط السيرفر غير مدعوم.', 400, 'INVALID_URL');
+  if (url.username || url.password) throw new SourceError('لا يمكن فتح رابط يتضمّن بيانات دخول.', 400, 'INVALID_URL');
+  if (!['https:', 'http:'].includes(url.protocol)) throw new SourceError('نوع رابط البث غير مدعوم. اختر سيرفرًا آخر.', 400, 'UNSUPPORTED_PROTOCOL');
+  if (url.port && !['80','443'].includes(url.port) && !(channel && channelPorts.has(url.port))) {
+    if (channel) throw new SourceError('منفذ بث القناة '+url.port+' غير مدعوم. اختر سيرفرًا آخر.', 400, 'UNSUPPORTED_CHANNEL_PORT');
+    throw new SourceError('رابط السيرفر غير مدعوم.', 400, 'INVALID_URL');
+  }
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const addresses = net.isIP(host) ? [{ address: host }] : await dns.lookup(host, { all: true });
   if (!addresses.length || addresses.some(x => isPrivateIP(x.address))) throw new SourceError('عنوان السيرفر غير مدعوم.', 400, 'INVALID_URL');
@@ -87,14 +98,15 @@ function pinnedFetch(url, options = {}) {
   });
 }
 export async function fetchPublic(raw, options = {}) {
-  let url = await publicURL(raw);
+  const policy = {channel:options.channel === true};
+  let url = await publicURL(raw,policy);
   for (let i = 0; i < 5; i++) {
     const scoped=mediaHeadersForURL(url.href,options.headers);
     const response = await pinnedFetch(url, { ...options, headers:Object.fromEntries(Object.entries(scoped)), signal: options.signal || AbortSignal.timeout(55000) });
     if ([301,302,303,307,308].includes(response.status)) {
       const location = response.headers.get('location'); await response.body?.cancel();
       if (!location) throw new SourceError('لم يرسل السيرفر رابطًا صالحًا.');
-      const next = await publicURL(new URL(location, url).href);
+      const next = await publicURL(new URL(location, url).href,policy);
       options={...options,headers:mediaHeadersForURL(next.href,scoped)};
       url = next; continue;
     }
@@ -118,7 +130,9 @@ function secret() {
 }
 export function ticket(url, headers = {}, options = {}) {
   headers=mediaHeadersForURL(url,headers);
-  const data=JSON.stringify({u:url,h:headers,...(headers[SESSION_ORIGIN]?{o:headers[SESSION_ORIGIN]}:{}),...(options.variables?{v:options.variables}:{}),e:Date.now()+8*3600*1000});
+  // Do not extend channel permissions to unrelated hosts embedded in a playlist.
+  const sameChannel = options.channelHost && new URL(url).hostname === options.channelHost;
+  const data=JSON.stringify({u:url,h:headers,...(sameChannel?{c:1}:{}),...(headers[SESSION_ORIGIN]?{o:headers[SESSION_ORIGIN]}:{}),...(options.variables?{v:options.variables}:{}),e:Date.now()+8*3600*1000});
   // The playback credential must not be readable from a media URL or manifest.
   const nonce=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',crypto.createHash('sha256').update(secret()).digest(),nonce);
   const encrypted=Buffer.concat([cipher.update(data,'utf8'),cipher.final()]);
