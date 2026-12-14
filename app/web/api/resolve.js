@@ -1,6 +1,7 @@
 import { catalogue,resolvePalmaLink } from './catalog.js';
 import { params, json, fail, SourceError } from '../server/http.js';
 import { resolveMedia, witcherSource } from '../server/media.js';
+import {channelQuality,matchingLevel,levelHeight} from '../public/channel-quality.js';
 import {channelStreams} from '../public/content-details.js';
 import {playbackSource} from '../server/source.js';
 
@@ -8,12 +9,12 @@ const array = o => Array.isArray(o) ? o : arrayFind(o);
 function arrayFind(o) { if(!o) return []; for(const k of ['items','data','sources','streams','links']) if(Array.isArray(o[k])) return o[k]; return []; }
 const body = o => o?.data && !Array.isArray(o.data) ? o.data : o;
 const premium=s=>s?.premium && !['0',0,'false',false,'no'].includes(s.premium);
-const retryableChannelErrors=new Set(['UNSUPPORTED_CHANNEL_PORT','UNSUPPORTED_PROTOCOL','NATIVE_PLAYER_REQUIRED','EMPTY_PLAYBACK_LINK','UNRESOLVED_MEDIA']);
+const retryableChannelErrors=new Set(['UNSUPPORTED_CHANNEL_PORT','UNSUPPORTED_PROTOCOL','NATIVE_PLAYER_REQUIRED','EMPTY_PLAYBACK_LINK','UNRESOLVED_MEDIA','CHANNEL_STREAM_MISSING']);
 function channelAlternates(servers,index) {
   const seen=new Set([Number(servers[index].id)]);
   const choices=servers.map((entry,i)=>({entry,i})).filter(({entry,i})=>
     i<=300 && entry && !premium(entry) && Number.isSafeInteger(Number(entry.id)) && Number(entry.id)>0
-  ).sort((a,b)=>Number(b.entry.is_abr===1)-Number(a.entry.is_abr===1));
+  ).sort((a,b)=>Number(channelQuality(b.entry).adaptive)-Number(channelQuality(a.entry).adaptive));
   const result=[];
   for(const {entry,i} of choices){
     const id=Number(entry.id);
@@ -27,7 +28,8 @@ export function createResolver({getCatalogue=catalogue,getMedia=resolveMedia,get
 return async function handler(req,res) {
   if(req.method !== 'GET') return json(res,405,{error:'طريقة طلب غير مدعومة.'});
   try {
-    const p=params(req), provider=p.get('provider')||'palma',id=p.get('id')||'',episode=p.get('episode')||'',kind=p.get('kind')||'movie',index=Number(p.get('index')||0),download=p.get('download')==='1';
+    const p=params(req), provider=p.get('provider')||'palma',id=p.get('id')||'',episode=p.get('episode')||'',kind=p.get('kind')||'movie',download=p.get('download')==='1';
+    let index=Number(p.get('index')||0);
     if(!id || id.length>300 || !Number.isInteger(index) || index<0 || index>300) throw new SourceError('اختيار السيرفر غير صالح.',400);
     const channel=provider==='palma' && kind==='channel' && !episode && !download;
     let source, servers=[];
@@ -59,7 +61,13 @@ return async function handler(req,res) {
         if(!route) throw new SourceError('مسار مشاهدة غير صالح.',400);
         const value=body(await getCatalogue('palma',route,{id:episode||id}));
         const list=download?(value.download_links||value.downloadLinks):(value.watch_links||value.watchLinks||value.streams||value.sources);
-        servers=channel?channelStreams(value):array(list);source=servers[index];
+        servers=channel?channelStreams(value):array(list);
+        // List order may change between displaying the picker and resolving a stream.
+        if(channel && p.has('channelLink')){
+          const key=p.get('channelLink');
+          index=servers.findIndex((s,i)=>i<=300 && s?.id!=null && String(s.id)===key);
+        }
+        source=servers[index];
       }
     } else throw new SourceError('المصدر غير صالح.',400);
     if(!source) throw new SourceError('السيرفر غير متاح حاليًا.',404);
@@ -67,6 +75,7 @@ return async function handler(req,res) {
       if(premium(entry))throw new SourceError('هذا السيرفر يحتاج حسابًا لدى المصدر.',403,'PREMIUM_SOURCE');
     };
     requireFree(source);
+    const fixed=channel && p.get('target')!=='external' ? channelQuality(source).height : 0;
     async function prepare(entry,selectedIndex) {
       let selected=entry, playback=entry;
       if(provider==='palma'&&kind!=='anime'){
@@ -84,27 +93,49 @@ return async function handler(req,res) {
       const {url,headers}=playbackSource(playback,{provider});
       const external=p.get('target')==='external'&&!download;
       const media=await getMedia(url,headers,selected.quality||'',external,{channel});
+      const levels=media.qualities||[];
+      const pin=fixed && media.type==='hls' && levels.length &&
+        (channelQuality(entry).adaptive || levels.length>1 || matchingLevel(levels,fixed)>=0);
       return {
         ...media,live:kind==='channel'||media.live||false,name:selected.server_name||selected.name||'',
         ...(selectedIndex!==index?{switchedServer:true}:{}),
-        selection:{provider,kind,id,episode,index:selectedIndex,match_id:p.get('match_id')||''},
-        servers:servers.map((s,index)=>({index,name:s?.server_name||s?.name||'سيرفر '+(index+1),quality:s?.quality||''}))
+        ...(pin?{preferredHeight:fixed}:{}),
+        selection:{provider,kind,id,episode,index:selectedIndex,match_id:p.get('match_id')||'',
+          ...(channel?{channelLink:String(entry.id)}:{})},
+        servers:servers.map((s,index)=>({index,name:s?.server_name||s?.name||'سيرفر '+(index+1),quality:s?.quality||'',
+          ...(channel && s?.id!=null?{channelLink:String(s.id)}:{})}))
       };
     }
-    let result;
-    try { result=await prepare(source,index); }
-    catch(first){
-      // Only try other links issued for this channel, never a denied session or a restricted address.
-      const canRetry=error=>error instanceof SourceError && retryableChannelErrors.has(error.code) && ![401,403,429].includes(error.status);
-      if(!channel || !canRetry(first))throw first;
-      for(const next of channelAlternates(servers,index)){
-        if(res.destroyed)return;
-        try { result=await prepare(servers[next],next);break; }
-        catch(error){if(!canRetry(error))throw error;}
+    if(!channel)return json(res,200,await prepare(source,index));
+    // Prefer the working master for fixed channel rows. Keep its audio groups,
+    // signed playlist and CDN routing together and let HLS select by height.
+    const alternatives=channelAlternates(servers,index);
+    const master=fixed ? alternatives.find(i=>channelQuality(servers[i]).adaptive) : undefined;
+    const order=master==null?[index,...alternatives]:[master,index,...alternatives.filter(i=>i!==master)];
+    let firstError,backup;
+    for(const next of order){
+      if(res.destroyed)return;
+      if(next!==index && backup)return json(res,200,backup);
+      try {
+        const media=await prepare(servers[next],next);
+        if(next===master){
+          const levels=media.qualities||[];
+          if(media.type!=='hls'||!levels.length||
+              (levels.some(levelHeight) && matchingLevel(levels,fixed)<0)){
+            // The direct stream can still supply a height missing from the master.
+            backup=media;
+            continue;
+          }
+        }
+        return json(res,200,media);
+      }catch(error){
+        if(!(error instanceof SourceError) || [401,403,429].includes(error.status))throw error;
+        if(!retryableChannelErrors.has(error.code) && ![404,410].includes(error.status))throw error;
+        if(!firstError||next===index)firstError=error;
       }
-      if(!result)throw first;
     }
-    json(res,200,result);
+    if(backup)return json(res,200,backup);
+    throw firstError;
   } catch(e) { fail(res,e); }
 }
 }

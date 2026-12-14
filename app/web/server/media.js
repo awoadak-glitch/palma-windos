@@ -51,7 +51,13 @@ export async function resolveMedia(raw, headers = {}, quality = '', external = f
   seen.add(url);
   if (/pixeldrain\.com$/.test(new URL(url).hostname) && /^\/u\/[^/]+$/.test(new URL(url).pathname)) url = `https://pixeldrain.com/api/file/${new URL(url).pathname.split('/').pop()}`;
   const fetched=await fetchPublic(url,{channel,headers:{...headers,Accept:'*/*'}});
-  if(!fetched.response.ok){await fetched.response.body?.cancel();throw new SourceError('تعذر الاتصال بهذا السيرفر. اختر سيرفرًا آخر.',fetched.response.status===403?403:502,'MEDIA_DENIED');}
+  if(!fetched.response.ok){
+    await fetched.response.body?.cancel();
+    if(channel && [404,410].includes(fetched.response.status)){
+      throw new SourceError('رابط القناة غير متاح حاليًا.',fetched.response.status,'CHANNEL_STREAM_MISSING');
+    }
+    throw new SourceError('تعذر الاتصال بهذا السيرفر. اختر سيرفرًا آخر.',fetched.response.status===403?403:502,'MEDIA_DENIED');
+  }
   const finalURL=fetched.url;
   const channelHost=channel ? new URL(finalURL).hostname : undefined;
   const delivery=url=>external?{playable:url,headers:mediaHeadersForURL(url,headers),delivery:'external'}:{playable:mediaURL(url,headers,{channelHost}),delivery:'proxy'};

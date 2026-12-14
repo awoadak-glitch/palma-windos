@@ -4,7 +4,7 @@ import {startDesktopDownload} from './desktop-downloads.js';
 import {openPlayer} from './playback.js';
 export {openPlayer,closePlayer} from './playback.js';
 
-export async function resolveServer(item,episode,index,download=false,signal){
+export async function resolveServer(item,episode,index,download=false,signal,channelLink){
   if(download&&location.protocol==='palma:')return startDesktopDownload(item,episode,index);
   const waiting=modal(download?'تجهيز التنزيل':'تجهيز المشاهدة',`<p>جاري تجهيز رابط السيرفر…</p><span class="spinner"></span>`);
   const controller=new AbortController();const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});
@@ -12,6 +12,7 @@ export async function resolveServer(item,episode,index,download=false,signal){
   try{
     const target=location.protocol==='palma:'?'browser':playbackTarget(readStore('playback-target','auto'),navigator.userAgent);
     const q=new URLSearchParams({provider:item.provider,kind:item.kind,id:item.id,episode,index:String(index),download:download?'1':'0',match_id:item.matchId||'',target:target==='browser'?'web':'external'});
+    if(item.provider==='palma' && item.kind==='channel' && !download && channelLink!=null)q.set('channelLink',String(channelLink));
     const response=await fetch(`/api/resolve?${q}`,{signal:controller.signal}),media=await response.json();
     if(!response.ok||media.error)throw Error(media.error||'تعذر تجهيز الرابط.');
     waiting.removeEventListener('close',abort);waiting.close();
